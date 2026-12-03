@@ -40,10 +40,10 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 import kotlinx.coroutines.delay
 
-private val Ink = Color(0xFF071116)
-private val Panel = Color(0xFF10232B)
-private val Mint = Color(0xFF7ED9C1)
-private val Muted = Color(0xFF9CB3B8)
+private val Ink = Color(0xFF000000)
+private val Panel = Color(0xFF171717)
+private val Mint = Color(0xFFF2F2F2)
+private val Muted = Color(0xFF777777)
 
 data class LaunchableApp(val label: String, val packageName: String)
 
@@ -122,10 +122,14 @@ private fun CompassVaultApp(activity: MainActivity) {
         screen = "gate"
     }
 
-    LaunchedEffect(directionAligned, screen) {
-        if (directionAligned && screen == "compass") {
-            delay(1800)
-            if (directionAligned && screen == "compass") openVault()
+    LaunchedEffect(taps, directionAligned, screen) {
+        if (taps >= 7 && screen == "compass") {
+            if (directionEnabled) {
+                if (directionAligned) {
+                    delay(5000)
+                    if (directionAligned && screen == "compass" && taps >= 7) { taps = 0; openVault() }
+                }
+            } else { taps = 0; openVault() }
         }
     }
 
@@ -133,46 +137,23 @@ private fun CompassVaultApp(activity: MainActivity) {
     Surface(modifier = Modifier.fillMaxSize(), color = Ink) {
         when (screen) {
             "compass" -> Column(
-                modifier = Modifier.fillMaxSize().padding(24.dp),
+                modifier = Modifier.fillMaxSize().background(Color.Black).padding(horizontal = 22.dp, vertical = 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("COMPASS", color = Mint, fontSize = 13.sp, letterSpacing = 5.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
-                    Text("FIELD NAVIGATOR", color = Muted, fontSize = 10.sp, letterSpacing = 3.sp)
+                Text("Compass", color = Color.White, fontSize = 22.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif)
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                    Text(if (heading >= 0f) "N " + heading.toInt() + "°" else "--°", color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.SemiBold, fontFamily = androidx.compose.ui.text.font.FontFamily.Serif)
+                    Spacer(Modifier.height(28.dp))
+                    CompassDial(modifier = Modifier.size(310.dp).clickable { if (taps < 7) taps++ }, heading = heading)
+                    Spacer(Modifier.height(18.dp))
+                    Text(when {
+                        taps >= 7 && directionEnabled && !directionAligned -> "Align to saved direction"
+                        taps >= 7 && directionEnabled && directionAligned -> "Hold steady"
+                        else -> if (heading >= 0f) heading.toInt().toString() + "°" else "Sensor unavailable"
+                    }, color = Color.DarkGray, fontSize = 12.sp)
                 }
-                CompassDial(
-                    modifier = Modifier.size(290.dp).clickable {
-                        if (!directionEnabled) {
-                            taps++
-                            if (taps >= 7) { taps = 0; openVault() }
-                        }
-                    },
-                    heading = heading
-                )
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (heading >= 0f) heading.toInt().toString() + "°" else "--°", color = Mint, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        when {
-                            !sensorAvailable -> "Compass sensor unavailable"
-                            directionEnabled && directionAligned -> "Direction key recognised"
-                            directionEnabled -> "Point toward your saved direction"
-                            else -> "Live compass • seven-tap entrance"
-                        },
-                        color = Muted, fontSize = 12.sp
-                    )
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Button(onClick = { screen = "space" }, colors = ButtonDefaults.buttonColors(containerColor = Panel)) {
-                        Text("OPEN GAME SPACE", color = Mint)
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    TextButton(onClick = { screen = "drawer" }) { Text("All applications", color = Muted) }
-                    TextButton(onClick = { activity.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }) {
-                        Text("Set as default Home app", color = Muted)
-                    }
-                }
+                Spacer(Modifier.height(18.dp))
             }
             "drawer" -> Column(Modifier.fillMaxSize().padding(20.dp)) {
                 Text("Applications", color = Mint, fontSize = 24.sp, fontWeight = FontWeight.Bold)
@@ -291,7 +272,7 @@ private fun CompassVaultApp(activity: MainActivity) {
                 TextButton(onClick = { pin = ""; screen = "compass" }) { Text("Cancel", color = Muted) }
             }
             "manage" -> Column(Modifier.fillMaxSize().padding(20.dp)) {
-                Text("Hidden applications", color = Mint, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("Private space", color = Mint, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                 Text("Select apps to remove from this launcher's drawer.", color = Muted, fontSize = 12.sp)
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
