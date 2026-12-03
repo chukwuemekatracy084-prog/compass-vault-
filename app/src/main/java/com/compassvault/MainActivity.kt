@@ -65,6 +65,9 @@ private fun CompassVaultApp(activity: MainActivity) {
     var hidden by remember {
         mutableStateOf(prefs.getStringSet("hidden_packages", emptySet())?.toSet() ?: emptySet())
     }
+    var spacePackages by remember {
+        mutableStateOf(prefs.getStringSet("game_space_packages", emptySet())?.toSet() ?: emptySet())
+    }
     var screen by remember { mutableStateOf("compass") }
     var taps by remember { mutableIntStateOf(0) }
     var pin by remember { mutableStateOf("") }
@@ -161,9 +164,11 @@ private fun CompassVaultApp(activity: MainActivity) {
                     )
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Button(onClick = { screen = "drawer" }, colors = ButtonDefaults.buttonColors(containerColor = Panel)) {
-                        Text("OPEN APP DRAWER", color = Mint)
+                    Button(onClick = { screen = "space" }, colors = ButtonDefaults.buttonColors(containerColor = Panel)) {
+                        Text("OPEN GAME SPACE", color = Mint)
                     }
+                    Spacer(Modifier.height(6.dp))
+                    TextButton(onClick = { screen = "drawer" }) { Text("All applications", color = Muted) }
                     TextButton(onClick = { activity.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }) {
                         Text("Set as default Home app", color = Muted)
                     }
@@ -185,6 +190,69 @@ private fun CompassVaultApp(activity: MainActivity) {
                     }
                 }
                 TextButton(onClick = { screen = "compass" }) { Text("Back to compass", color = Mint) }
+            }
+            "space" -> Column(Modifier.fillMaxSize().padding(20.dp)) {
+                Text("Game Space", color = Mint, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                Text("Launch games and any other apps you choose from one place.", color = Muted, fontSize = 12.sp)
+                Spacer(Modifier.height(14.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Your apps", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text("${spacePackages.size} added", color = Muted, fontSize = 11.sp)
+                    }
+                    Button(onClick = { screen = "space_add" }) { Text("ADD APPS") }
+                }
+                Spacer(Modifier.height(8.dp))
+                if (spacePackages.isEmpty()) {
+                    Text("Your Game Space is empty. Add games or other installed apps to get started.", color = Muted, modifier = Modifier.padding(vertical = 24.dp))
+                } else {
+                    LazyColumn(Modifier.weight(1f)) {
+                        items(apps.filter { it.packageName in spacePackages }) { app ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(app.label, color = Color.White)
+                                    Text(if (app.packageName in hidden) "Hidden from this launcher's drawer" else "Ready to launch", color = Muted, fontSize = 10.sp)
+                                }
+                                TextButton(onClick = {
+                                    activity.packageManager.getLaunchIntentForPackage(app.packageName)?.let(activity::startActivity)
+                                }) { Text("LAUNCH", color = Mint) }
+                                TextButton(onClick = {
+                                    spacePackages = spacePackages - app.packageName
+                                    prefs.edit().putStringSet("game_space_packages", spacePackages).apply()
+                                }) { Text("REMOVE", color = Muted) }
+                            }
+                            HorizontalDivider(color = Panel)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text("Performance note", color = Mint, fontWeight = FontWeight.SemiBold)
+                Text("Game Space organizes and launches your selected apps. Android still controls background-process scheduling; this version does not forcibly freeze other apps or guarantee higher frame rates.", color = Muted, fontSize = 11.sp)
+                TextButton(onClick = { screen = "compass" }) { Text("Back to compass", color = Mint) }
+            }
+            "space_add" -> Column(Modifier.fillMaxSize().padding(20.dp)) {
+                Text("Add apps to Game Space", color = Mint, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("Choose any installed app with a launcher icon, including online and offline games.", color = Muted, fontSize = 12.sp)
+                Spacer(Modifier.height(10.dp))
+                LazyColumn(Modifier.weight(1f)) {
+                    items(apps) { app ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(app.label, color = Color.White)
+                                Text(app.packageName, color = Muted, fontSize = 10.sp)
+                            }
+                            Checkbox(
+                                checked = app.packageName in spacePackages,
+                                onCheckedChange = { checked ->
+                                    spacePackages = if (checked) spacePackages + app.packageName else spacePackages - app.packageName
+                                    prefs.edit().putStringSet("game_space_packages", spacePackages).apply()
+                                }
+                            )
+                        }
+                        HorizontalDivider(color = Panel)
+                    }
+                }
+                TextButton(onClick = { screen = "space" }) { Text("Done", color = Mint) }
             }
             "gate" -> Column(
                 Modifier.fillMaxSize().padding(24.dp),
