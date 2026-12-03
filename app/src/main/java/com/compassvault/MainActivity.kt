@@ -3,6 +3,10 @@ package com.compassvault
 import android.content.Intent
 import android.content.Context
 import android.content.pm.PackageManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Bundle
 import android.provider.Settings
 import android.util.Base64
@@ -19,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -33,6 +38,7 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
+import kotlinx.coroutines.delay
 
 private val Ink = Color(0xFF071116)
 private val Panel = Color(0xFF10232B)
@@ -64,6 +70,42 @@ private fun CompassVaultApp(activity: MainActivity) {
     var pin by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var isSetup by remember { mutableStateOf(prefs.getString("pin_hash", null) == null) }
+    var heading by remember { mutableFloatStateOf(-1f) }
+    var sensorAvailable by remember { mutableStateOf(false) }
+    val savedBearing = prefs.getFloat("vault_bearing", -1f)
+    val directionEnabled = prefs.getBoolean("direction_key_enabled", false)
+    val tolerance = prefs.getFloat("direction_tolerance", 8f)
+    val directionAligned = directionEnabled && savedBearing >= 0f && heading >= 0f &&
+        angularDistance(heading, savedBearing) <= tolerance
+
+    DisposableEffect(activity) {
+        val manager = activity.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        val rotationSensor = manager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        sensorAvailable = rotationSensor != null
+        val listener = object : SensorEventListener {
+            private val rotation = FloatArray(9)
+            private val orientation = FloatArray(3)
+            override fun onSensorChanged(event: SensorEvent) {
+                if (event.sensor.type == Sensor.TYPE_ROTATION_VECTOR) {
+                    SensorManager.getRotationMatrixFromVector(rotation, event.values)
+                    SensorManager.getOrientation(rotation, orientation)
+                    val degrees = Math.toDegrees(orientation[0].toDouble()).toFloat()
+                    heading = (degrees + 360f) % 360f
+                }
+            }
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+        if (rotationSensor != null) manager.registerListener(listener, rotationSensor, SensorManager.SENSOR_DELAY_UI)
+        onDispose { manager.unregisterListener(listener) }
+    }
+
+    LaunchedEffect(directionAligned, screen) {
+        if (directionAligned && screen == "compass") {
+            delay(1800)
+            if (directionAligned && screen == "compass") openVault()
+        }
+    }
+
 
     val apps = remember {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -97,13 +139,26 @@ private fun CompassVaultApp(activity: MainActivity) {
                     Spacer(Modifier.height(8.dp))
                     Text("FIELD NAVIGATOR", color = Muted, fontSize = 10.sp, letterSpacing = 3.sp)
                 }
-                CompassDial(modifier = Modifier.size(290.dp).clickable {
-                    taps++
-                    if (taps >= 7) { taps = 0; openVault() }
-                })
+                CompassDial(
+                    modifier = Modifier.size(290.dp).clickable {
+                        if (!directionEnabled) {
+                            taps++
+                            if (taps >= 7) { taps = 0; openVault() }
+                        }
+                    },
+                    heading = heading
+                )
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("N", color = Mint, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    Text("Compass ready", color = Muted, fontSize = 13.sp)
+                    Text(if (heading >= 0f) heading.toInt().toString() + "°" else "--°", color = Mint, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        when {
+                            !sensorAvailable -> "Compass sensor unavailable"
+                            directionEnabled && directionAligned -> "Direction key recognised"
+                            directionEnabled -> "Point toward your saved direction"
+                            else -> "Live compass • seven-tap entrance"
+                        },
+                        color = Muted, fontSize = 12.sp
+                    )
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Button(onClick = { screen = "drawer" }, colors = ButtonDefaults.buttonColors(containerColor = Panel)) {
@@ -170,6 +225,37 @@ private fun CompassVaultApp(activity: MainActivity) {
             "manage" -> Column(Modifier.fillMaxSize().padding(20.dp)) {
                 Text("Hidden applications", color = Mint, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                 Text("Select apps to remove from this launcher's drawer.", color = Muted, fontSize = 12.sp)
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Directional vault key", color = Color.White)
+                        Text(
+                            if (savedBearing >= 0f) "Saved: " + savedBearing.toInt() + "° • tolerance ±" + tolerance.toInt() + "°"
+                            else "No direction recorded yet",
+                            color = Muted, fontSize = 11.sp
+                        )
+                    }
+                    Switch(
+                        checked = directionEnabled,
+                        onCheckedChange = { enabled ->
+                            prefs.edit().putBoolean("direction_key_enabled", enabled && savedBearing >= 0f).apply()
+                        }
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        if (heading >= 0f) {
+                            prefs.edit().putFloat("vault_bearing", heading).putBoolean("direction_key_enabled", true).apply()
+                            message = "Direction saved at " + heading.toInt() + "°."
+                        } else message = "No compass sensor reading available."
+                    }) { Text("Record this direction") }
+                    OutlinedButton(onClick = {
+                        prefs.edit().remove("vault_bearing").putBoolean("direction_key_enabled", false).apply()
+                        message = "Directional key cleared."
+                    }) { Text("Clear key") }
+                }
+                Text("Current heading: " + (if (heading >= 0f) heading.toInt().toString() + "°" else "unavailable"), color = Muted, fontSize = 11.sp)
+                if (message.isNotBlank()) Text(message, color = Mint, fontSize = 11.sp)
                 Spacer(Modifier.height(12.dp))
                 LazyColumn(Modifier.weight(1f)) {
                     items(apps) { app ->
@@ -202,12 +288,18 @@ private fun hashPin(pin: String, salt: ByteArray): String {
     return Base64.encodeToString(bytes, Base64.NO_WRAP)
 }
 
+private fun angularDistance(a: Float, b: Float): Float {
+    val difference = kotlin.math.abs((a - b) % 360f)
+    return kotlin.math.min(difference, 360f - difference)
+}
+
 @Composable
-private fun CompassDial(modifier: Modifier = Modifier) {
+private fun CompassDial(modifier: Modifier = Modifier, heading: Float = 0f) {
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val c = Offset(size.width / 2f, size.height / 2f)
             val radius = size.minDimension * .46f
+            rotate(-if (heading >= 0f) heading else 0f, pivot = c) {
             drawCircle(color = Mint.copy(alpha = .75f), radius = radius, center = c, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
             drawCircle(color = Panel, radius = radius * .86f, center = c)
             for (i in 0 until 60) {
@@ -223,6 +315,7 @@ private fun CompassDial(modifier: Modifier = Modifier) {
             drawLine(Mint, c, north, strokeWidth = 5.dp.toPx(), cap = StrokeCap.Round)
             drawLine(Color.White.copy(alpha = .7f), c, south, strokeWidth = 5.dp.toPx(), cap = StrokeCap.Round)
             drawCircle(Mint, radius = 7.dp.toPx(), center = c)
+            }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("N", color = Mint, fontSize = 17.sp, fontWeight = FontWeight.Bold)
