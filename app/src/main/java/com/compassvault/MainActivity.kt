@@ -99,14 +99,6 @@ private fun CompassVaultApp(activity: MainActivity) {
         onDispose { manager.unregisterListener(listener) }
     }
 
-    LaunchedEffect(directionAligned, screen) {
-        if (directionAligned && screen == "compass") {
-            delay(1800)
-            if (directionAligned && screen == "compass") openVault()
-        }
-    }
-
-
     val apps = remember {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         @Suppress("DEPRECATION")
@@ -126,6 +118,14 @@ private fun CompassVaultApp(activity: MainActivity) {
         message = ""
         screen = "gate"
     }
+
+    LaunchedEffect(directionAligned, screen) {
+        if (directionAligned && screen == "compass") {
+            delay(1800)
+            if (directionAligned && screen == "compass") openVault()
+        }
+    }
+
 
     Surface(modifier = Modifier.fillMaxSize(), color = Ink) {
         when (screen) {
