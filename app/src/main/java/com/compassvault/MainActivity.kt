@@ -315,12 +315,12 @@ private fun CompassDial(modifier: Modifier = Modifier, heading: Float = 0f) {
                 val end = Offset(c.x + kotlin.math.sin(angle).toFloat() * outer, c.y - kotlin.math.cos(angle).toFloat() * outer)
                 drawLine(if (i % 5 == 0) Mint else Muted.copy(alpha = .5f), start, end, strokeWidth = if (i % 5 == 0) 2.dp.toPx() else 1.dp.toPx(), cap = StrokeCap.Round)
             }
+            }
             val north = Offset(c.x, c.y - radius * .67f)
             val south = Offset(c.x, c.y + radius * .67f)
             drawLine(Mint, c, north, strokeWidth = 5.dp.toPx(), cap = StrokeCap.Round)
             drawLine(Color.White.copy(alpha = .7f), c, south, strokeWidth = 5.dp.toPx(), cap = StrokeCap.Round)
             drawCircle(Mint, radius = 7.dp.toPx(), center = c)
-            }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("N", color = Mint, fontSize = 17.sp, fontWeight = FontWeight.Bold)
