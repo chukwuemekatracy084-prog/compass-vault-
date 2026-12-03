@@ -72,8 +72,8 @@ private fun CompassVaultApp(activity: MainActivity) {
     var isSetup by remember { mutableStateOf(prefs.getString("pin_hash", null) == null) }
     var heading by remember { mutableFloatStateOf(-1f) }
     var sensorAvailable by remember { mutableStateOf(false) }
-    val savedBearing = prefs.getFloat("vault_bearing", -1f)
-    val directionEnabled = prefs.getBoolean("direction_key_enabled", false)
+    var savedBearing by remember { mutableFloatStateOf(prefs.getFloat("vault_bearing", -1f)) }
+    var directionEnabled by remember { mutableStateOf(prefs.getBoolean("direction_key_enabled", false)) }
     val tolerance = prefs.getFloat("direction_tolerance", 8f)
     val directionAligned = directionEnabled && savedBearing >= 0f && heading >= 0f &&
         angularDistance(heading, savedBearing) <= tolerance
@@ -238,18 +238,23 @@ private fun CompassVaultApp(activity: MainActivity) {
                     Switch(
                         checked = directionEnabled,
                         onCheckedChange = { enabled ->
-                            prefs.edit().putBoolean("direction_key_enabled", enabled && savedBearing >= 0f).apply()
+                            directionEnabled = enabled && savedBearing >= 0f
+                            prefs.edit().putBoolean("direction_key_enabled", directionEnabled).apply()
                         }
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = {
                         if (heading >= 0f) {
+                            savedBearing = heading
+                            directionEnabled = true
                             prefs.edit().putFloat("vault_bearing", heading).putBoolean("direction_key_enabled", true).apply()
                             message = "Direction saved at " + heading.toInt() + "°."
                         } else message = "No compass sensor reading available."
                     }) { Text("Record this direction") }
                     OutlinedButton(onClick = {
+                        savedBearing = -1f
+                        directionEnabled = false
                         prefs.edit().remove("vault_bearing").putBoolean("direction_key_enabled", false).apply()
                         message = "Directional key cleared."
                     }) { Text("Clear key") }
