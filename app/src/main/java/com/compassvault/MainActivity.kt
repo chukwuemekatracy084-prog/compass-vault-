@@ -1,6 +1,7 @@
 package com.compassvault
 
 import android.content.Intent
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
@@ -54,7 +55,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun CompassVaultApp(activity: MainActivity) {
-    val prefs = remember { activity.getSharedPreferences("compass_vault", MODE_PRIVATE) }
+    val prefs = remember { activity.getSharedPreferences("compass_vault", Context.MODE_PRIVATE) }
     var hidden by remember {
         mutableStateOf(prefs.getStringSet("hidden_packages", emptySet())?.toSet() ?: emptySet())
     }
