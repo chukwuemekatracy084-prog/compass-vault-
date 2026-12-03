@@ -329,7 +329,11 @@ private fun CompassVaultApp(activity: MainActivity) {
                         HorizontalDivider(color = Panel)
                     }
                 }
-                TextButton(onClick = { screen = "compass" }) { Text("Lock and return to compass", color = Mint) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { screen = "drawer" }) { Text("App launcher") }
+                    OutlinedButton(onClick = { screen = "space" }) { Text("Game Space") }
+                }
+                TextButton(onClick = { taps = 0; screen = "compass" }) { Text("Lock and return to compass", color = Mint) }
             }
         }
     }
