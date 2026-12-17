@@ -1,0 +1,39 @@
+name: TASKCORE Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [taskcore-app]
+    paths:
+      - "TASKCORE/**"
+      - ".github/workflows/taskcore-android.yml"
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: TASKCORE
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git zip unzip build-essential             autoconf libtool pkg-config zlib1g-dev libncurses5-dev             libncursesw5-dev cmake libffi-dev libssl-dev
+          python -m pip install --upgrade pip
+          python -m pip install buildozer cython==0.29.36
+      - name: Compile Python sources
+        run: python -m py_compile main.py core.py
+      - name: Build debug APK
+        run: buildozer android debug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: taskcore-debug
+          path: TASKCORE/bin/*.apk
+          if-no-files-found: error
